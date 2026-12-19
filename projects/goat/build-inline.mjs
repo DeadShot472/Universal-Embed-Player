@@ -1,0 +1,4 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+const sources=['share-url.mjs','local-inline.mjs'].map(p=>readFileSync(new URL('./src/'+p,import.meta.url),'utf8').replace(/^import .*;\s*$/gm,'').replace(/^export /gm,'')).join('\n');
+const meta=['// ==UserScript==','// @name         G.O.A.T - Local Inline Player','// @namespace    https://github.com/DeadShot472/Universal-Embed-Player','// @version      0.7.0','// @description  Play authorized local videos in Telegram message bubbles.','// @match        https://web.telegram.org/*','// @resource     goatDomains https://raw.githubusercontent.com/DeadShot472/Universal-Embed-Player/refs/heads/main/config/allowed-domains.json','// @grant        GM_getResourceText','// @run-at       document-idle','// @noframes','// ==/UserScript=='].join('\n');
+writeFileSync(new URL('./dist/goat-local-inline.user.js',import.meta.url),meta+'\n(()=>{\n"use strict";\n'+sources+'\nstartInline();\n})();\n');
