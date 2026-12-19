@@ -57,3 +57,10 @@ The tester confirmed the same video was downloaded using the official TeraBox si
 The supported architecture should preserve the official save step and user authorization. TeraBox's developer portal (https://www.terabox.com/integrations) publishes an Open Platform authorization and download API; its localized documentation (https://www.terabox.com/integrations/docs/taiwan and https://www.terabox.com/integrations/docs/hindi) describes application approval, issued credentials, and server-side token exchange. The documented file-download operation supports authorized file IDs; external full-video streaming and browser-only client support remain unverified. Never embed application secrets, account credentials, or temporary URLs in the userscript or repository.
 
 Decision: no automatic use of the share's dlink or preview-restriction changes. Keep the tested local-download playback route as the available option. Investigate access to an approved integration and remote file delivery for files saved in the user's account; a confidential token exchange may require a small personal backend even if playback stays in the browser. The app registration and provider-authorized delivery terms must be established first.
+
+
+### Official player transition (tester confirmation)
+
+The tester reports that saving the video enables full playback on the same official sharing page, not a redirect to the personal cloud page. The observed transition does not establish which media transport the official player uses or whether its media URLs are authorized for external streaming.
+
+Next diagnostic: with an authorized saved video playing in the official site, inspect the browser Network panel while playing and seeking. Record only media type (MP4, HLS, DASH, or unknown), HTTP status, response Content-Type, and whether Accept-Ranges or Content-Range is present; do not copy signed URLs, cookies, authorization headers, request bodies, or HAR files. Do not modify or replay the requests. A 206 response to a Range request indicates partial content for that request, not permission for external playback. Approved Open Platform integration remains a separate path.
