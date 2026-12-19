@@ -48,3 +48,12 @@ An anonymized user-supplied Telegram Web test reported:
 - Direct-link presence and raw restriction flags are not proof of permission for external streaming.
 
 Next milestone: confirm how the local file was obtained and what the official share offers for the same item; establish a supported, authorized external media-delivery path before adding remote playback. Do not publish private share URLs, credentials, file names or screenshots.
+
+
+### Saved-file access findings
+
+The tester confirmed the same video was downloaded using the official TeraBox site after login. The official share offered a limited preview, and choosing Save to TeraBox enabled full playback immediately on the official site. This is a user-reported observed access workflow, not evidence that the share's raw dlink can be used for external streaming.
+
+The supported architecture should preserve the official save step and user authorization. TeraBox's developer portal (https://www.terabox.com/integrations) publishes an Open Platform authorization and download API; its localized documentation (https://www.terabox.com/integrations/docs/taiwan and https://www.terabox.com/integrations/docs/hindi) describes application approval, issued credentials, and server-side token exchange. The documented file-download operation supports authorized file IDs; external full-video streaming and browser-only client support remain unverified. Never embed application secrets, account credentials, or temporary URLs in the userscript or repository.
+
+Decision: no automatic use of the share's dlink or preview-restriction changes. Keep the tested local-download playback route as the available option. Investigate access to an approved integration and remote file delivery for files saved in the user's account; a confidential token exchange may require a small personal backend even if playback stays in the browser. The app registration and provider-authorized delivery terms must be established first.
