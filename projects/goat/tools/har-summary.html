@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>G.O.A.T — Offline HAR summary</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#111827;color:#e5e7eb}body{max-width:720px;margin:48px auto;padding:0 18px}h1{font-size:24px}p{line-height:1.6;color:#cbd5e1}input,button,textarea{font:inherit}button{background:#1d4ed8;border:0;border-radius:6px;padding:10px 16px;color:white;cursor:pointer}button:disabled{opacity:.5;cursor:default}textarea{box-sizing:border-box;display:block;width:100%;height:320px;margin:16px 0;background:#0b1220;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:12px;font:13px monospace}input{max-width:100%;margin:12px 0}small{color:#94a3b8}
+</style></head><body>
+<h1>G.O.A.T — Offline HAR summary</h1>
+<p>Choose a locally exported HAR file. This page builds a limited, grouped media-request report in your browser. It never uploads your HAR or makes network requests.</p>
+<p>Only fixed media categories, HTTP status, selected header classifications and counts are exported. URLs, query strings, headers with credentials, payloads, response bodies, filenames and timestamps are excluded.</p>
+<label for="har">Choose HAR file</label><br><input id="har" type="file" accept=".har,.json,application/json">
+<p id="status" role="status">Waiting for a file.</p>
+<textarea readonly id="report" aria-label="Redacted JSON report"></textarea>
+<button id="copy" disabled>Copy report</button>
+<p><small>Review the output before sharing. Keep the raw HAR private, even if DevTools labeled it sanitized.</small></p>
+<script>
+// SUMMARY_CORE_START
+function summarizeHar(har) {
+  const entries = har?.log?.entries;
+  if (!Array.isArray(entries)) throw new Error('Invalid HAR structure.');
+  const headers = (arr, wanted) => Array.isArray(arr) ? arr.filter(h => typeof h?.name === 'string' && h.name.toLowerCase() === wanted).map(h => String(h.value ?? '')) : [];
+  const header = (arr, name) => headers(arr,name)[0] || '';
+  const mimeClass = x => {
+    const v=String(x || '').split(';')[0].trim().toLowerCase();
+    if (['application/vnd.apple.mpegurl','application/x-mpegurl','audio/mpegurl','audio/x-mpegurl'].includes(v)) return 'HLS playlist';
+    if (v==='application/dash+xml') return 'DASH manifest';
+    if (v==='video/mp2t') return 'MPEG-TS';
+    if (v==='video/mp4'||v==='audio/mp4') return 'MP4';
+    if (v.startsWith('video/')||v.startsWith('audio/')) return 'other audio/video';
+    if (v==='application/octet-stream') return 'octet-stream';
+    return 'other/unknown';
+  };
+  const groups = new Map();
+  let included=0;
+  for (const entry of entries) {
+    const response=entry?.response||{}, request=entry?.request||{}, rh=response.headers, qh=request.headers;
+    let format=mimeClass(header(rh,'content-type')||response.content?.mimeType);
+    if (format==='other/unknown'||format==='octet-stream') {
+      try {
+        const path=new URL(request.url).pathname.toLowerCase();
+        if(path.endsWith('.m3u8')) format='HLS playlist';
+        else if(path.endsWith('.mpd')) format='DASH manifest';
+        else if(path.endsWith('.ts')) format='MPEG-TS';
+        else if(path.endsWith('.m4s')) format='fragmented MP4';
+        else if(path.endsWith('.mp4')) format='MP4';
+      } catch {}
+    }
+    const resourceType=['media','xhr','fetch'].includes(entry?._resourceType)?entry._resourceType:'other/unknown';
+    if (resourceType!=='media' && ['other/unknown','octet-stream'].includes(format)) continue;
+    const status=Number.isInteger(response.status)&&response.status>=100&&response.status<=599?response.status:null;
+    const range=header(rh,'accept-ranges').trim().toLowerCase();
+    const allowOrigin=header(rh,'access-control-allow-origin').trim();
+    const row={
+      format,resourceType,status,
+      requestRangePresent:headers(qh,'range').length>0,
+      acceptRanges:range==='bytes'?'bytes':range==='none'?'none':range?'other':'absent',
+      contentRangePresent:headers(rh,'content-range').length>0,
+      corsOrigin:!allowOrigin?'absent':allowOrigin==='*'?'wildcard':allowOrigin==='null'?'null':'specific/other',
+      corsCredentials:header(rh,'access-control-allow-credentials').trim().toLowerCase()==='true'
+    };
+    const key=JSON.stringify(row); included++;
+    if(groups.has(key)) groups.get(key).count++;
+    else groups.set(key,{...row,count:1});
+  }
+  return {schema:'goat-har-summary-v1',totalEntries:entries.length,mediaEntries:included,groups:[...groups.values()]};
+}
+// SUMMARY_CORE_END
+const input=document.getElementById('har'), out=document.getElementById('report'), status=document.getElementById('status'), copy=document.getElementById('copy');
+let readId=0;
+input.addEventListener('change',async()=>{
+  const id=++readId;out.value='';copy.disabled=true;
+  const file=input.files?.[0];
+  if(!file){status.textContent='Waiting for a file.';return}
+  if(file.size>100*1024*1024){status.textContent='File exceeds 100 MiB. Export a smaller filtered capture.';return}
+  try{
+    const raw=await file.text();if(id!==readId)return;
+    const result=summarizeHar(JSON.parse(raw));
+    out.value=JSON.stringify(result,null,2);copy.disabled=false;
+    status.textContent='Ready: '+result.mediaEntries+' media entries grouped. Raw data stays local.';
+  }catch{if(id===readId)status.textContent='Unable to read the HAR. Choose a valid HAR JSON file.'}
+});
+copy.addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(out.value);status.textContent='Report copied.'}
+  catch{out.focus();out.select();status.textContent='Press Ctrl+C to copy the selected report.'}
+});
+</script></body></html>
