@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         G.O.A.T - Official Frame Lab
 // @namespace    https://github.com/DeadShot472/Universal-Embed-Player
-// @version      0.6.2
+// @version      0.6.3
 // @description  Test first-party TeraBox playback in Telegram, respecting browser framing rules.
 // @match        https://web.telegram.org/*
 // @match        https://terabox.com/*
@@ -11,6 +11,8 @@
 // @match        https://1024tera.com/*
 // @match        https://www.1024tera.com/*
 // @match        https://dm.1024tera.com/*
+// @match        https://1024terabox.com/*
+// @match        https://www.1024terabox.com/*
 // @match        https://teraboxapp.com/*
 // @match        https://www.teraboxapp.com/*
 // @grant        GM_registerMenuCommand
@@ -20,7 +22,7 @@
 "use strict";
 // First-party frame experiment: no privileged requests, cookies, or media URLs.
 const TELEGRAM_ORIGIN = 'https://web.telegram.org';
-const FRAME_HOSTS = ['terabox.com','www.terabox.com','terabox.app','www.terabox.app','1024tera.com','www.1024tera.com','dm.1024tera.com','teraboxapp.com','www.teraboxapp.com'];
+const FRAME_HOSTS = ['terabox.com','www.terabox.com','terabox.app','www.terabox.app','1024tera.com','www.1024tera.com','dm.1024tera.com','1024terabox.com','www.1024terabox.com','teraboxapp.com','www.teraboxapp.com'];
 const FRAME_ORIGINS = FRAME_HOSTS.map(host => 'https://' + host);
 const PROTOCOL = 'goat-official-frame-v1';
 function frameShareUrl(input) {
@@ -84,7 +86,7 @@ function openOfficialFrame(input,doc=document,win=window) {
   `;
   const el=(tag,label)=>{const n=doc.createElement(tag);if(label)n.textContent=label;return n;};
   const dialog=el('dialog');dialog.setAttribute('aria-label','G.O.A.T official frame');
-  const header=el('header'),close=el('button','Close');header.append(el('h2','G.O.A.T • Official frame test 0.6.2'),close);
+  const header=el('header'),close=el('button','Close');header.append(el('h2','G.O.A.T • Official frame test 0.6.3'),close);
   const note=el('p','This loads the official share, not an external resolver. Use your saved or owned video. If the site blocks framing or requires login, open the official tab instead; do not change browser security settings.');
   const actions=el('div');actions.className='actions';
   const open=el('a','Open official share');open.href=url;open.target='_blank';open.rel='noopener noreferrer';

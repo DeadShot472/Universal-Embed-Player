@@ -1,4 +1,4 @@
-# Official Frame Lab 0.6.2
+# Official Frame Lab 0.6.3
 
 Session Lab 0.6.1 user validation: separate native same-origin playback succeeded.
 585 s duration, 854x480, target 30.16 s, verified 31.41 s, metadata 1894 ms,
@@ -18,6 +18,8 @@ or login/navigation). An iframe load event alone is not success.
 If denied, open the official tab instead; do not override CSP, cookie rules,
 sandbox restrictions or browser security settings.
 
-Uses a separate exact-host list limited to the existing session lab hosts;
+Uses a separate exact-host list limited to the existing session lab hosts plus 1024terabox.com and www.1024terabox.com;
 central metadata domain list and existing 0.5.0 and 0.6.1 distributions are unchanged.
 Build node build-frame.mjs; tests node --test tests/official-frame.test.mjs.
+
+0.6.3 fixes an omitted 1024terabox.com host: the previous list included 1024tera.com but not 1024terabox.com, so both the menu and modified click rejected these links. The regression test uses a dummy share ID.

@@ -23,3 +23,13 @@ test('reporter rejects unsolicited origins and replies only to validated parent'
  win.handler({origin:'https://web.telegram.org',source:{},data});assert.equal(messages.length,0);
  win.handler({origin:'https://web.telegram.org',source:parent,data});assert.equal(messages.length,1);assert.equal(messages[0][1],'https://web.telegram.org');
 });
+
+test('1024terabox.com short links are accepted on bare and www hosts',()=>{
+ for(const host of ['1024terabox.com','www.1024terabox.com']){
+  const url='https://'+host+'/s/1fixture_A-b';
+  assert.equal(frameShareUrl(url),url);
+  assert.equal(frameShareUrl('https://'+host+'/sharing/link?surl=abc'),'https://'+host+'/sharing/link?surl=abc');
+ }
+ assert.equal(frameShareUrl('https://1024terabox.com.evil.test/s/1fixture'),null);
+ assert.equal(frameShareUrl('https://not1024terabox.com/s/1fixture'),null);
+});
