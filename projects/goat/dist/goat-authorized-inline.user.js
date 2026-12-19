@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         G.O.A.T - Authorized Inline HLS
 // @namespace    https://github.com/DeadShot472/Universal-Embed-Player
-// @version      0.9.1
+// @version      0.10.0
 // @description  Play an already authorized TeraBox HLS stream directly in Telegram.
 // @match        https://web.telegram.org/*
 // @match        https://www.terabox.com/*
@@ -35,6 +35,8 @@
 // @grant        GM_removeValueChangeListener
 // @grant        GM_openInTab
 // @grant        GM_xmlhttpRequest
+// @grant        GM_getTab
+// @grant        GM_saveTab
 // @run-at       document-idle
 // @noframes
 // ==/UserScript==
@@ -97,12 +99,12 @@ function mediaUrl(input) {
       MEDIA_HOSTS.some(h => u.hostname === h || u.hostname.endsWith('.'+h)) ? u : null;
   } catch { return null; }
 }
-function officialSource(video, origin) {
+function officialSource(video, origin, options = {}) {
   const u = mediaUrl(video?.currentSrc);
   if (!u || u.origin !== origin || u.pathname !== '/share/streaming' || video.srcObject ||
       video.error || video.readyState < 2 || video.seeking || !Number.isFinite(video.duration) ||
       !Number.isFinite(video.currentTime) || video.duration <= 0 ||
-      video.currentTime <= (video.duration > 30 ? 30 : Math.min(1,video.duration*.5)) || video.currentTime >= video.duration) return null;
+      (!options.savedConfirmed && (video.currentTime <= (video.duration > 30 ? 30 : Math.min(1,video.duration*.5)) || video.currentTime >= video.duration))) return null;
   return {url:u.href,duration:video.duration};
 }
 function validRequest(req, key, now = Date.now()) {
@@ -257,10 +259,61 @@ function attachAuthorizedHls(video,HlsClass,source,gmRequest,status=()=>{}) {
 }
 
 
+const normalize = text => String(text||'').replace(/\s+/g,' ').trim().toLowerCase().replace(/[.!。]+$/,'');
+const saveLabels=new Set(['save to terabox','save to tera box']);
+const savedLabels=new Set(['saved to terabox','saved to my terabox','already saved','already saved to terabox',
+  'saved successfully','save successfully','successfully saved','file saved successfully','files saved successfully','save successful']);
+const savedButtonLabels=new Set(['saved to terabox','saved to my terabox','already saved','already saved to terabox']);
+function autoTabUrl(url,id){
+  const u=new URL(url);u.hash='goat-auto='+id;return u.href;
+}
+function tabMatches(hash,id){
+  return typeof id==='string'&&/^[a-f0-9-]{36}$/.test(id)&&hash==='#goat-auto='+id;
+}
+function visibleControl(node,view=window){
+  if(!node?.isConnected || node.disabled || node.getAttribute?.('aria-disabled')==='true')return false;
+  if(node.closest?.('[hidden],[inert],[aria-hidden="true"]'))return false;
+  const style=view.getComputedStyle(node);
+  return style.visibility!=='hidden'&&style.display!=='none'&&node.getClientRects().length>0;
+}
+function label(node){return normalize(node.getAttribute('aria-label')||node.innerText||node.textContent);}
+const controls=doc=>[...doc.querySelectorAll('button,[role="button"],a')].filter(n=>visibleControl(n,doc.defaultView));
+function detectSaveControl(doc){
+  const candidates=controls(doc).filter(n=>saveLabels.has(label(n)));
+  return candidates.length===1?candidates[0]:null;
+}
+const noticeSelector='[role="alert"],[role="status"],[aria-live="polite"],[aria-live="assertive"],.el-message__content,.van-toast__text,.ant-message-notice-content';
+function existingSavedNotices(doc){
+  return new Set([...doc.querySelectorAll(noticeSelector)].filter(n=>visibleControl(n,doc.defaultView)&&savedLabels.has(label(n))));
+}
+function hasSavedConfirmation(doc,afterSaveClick=false,previousNotices=new Set()){
+  if(controls(doc).some(n=>savedButtonLabels.has(label(n))))return true;
+  if(!afterSaveClick)return false;
+  // A notification must appear after the requested save, never infer save from generic page text.
+  return [...existingSavedNotices(doc)].some(n=>!previousNotices.has(n));
+}
+function blockingDialog(doc){
+  return [...doc.querySelectorAll('[role="dialog"],dialog[open],[aria-modal="true"]')].some(n=>visibleControl(n,doc.defaultView));
+}
+function autoSource(video,origin,confirmed){
+  if(!confirmed||!(video?.duration>30))return null;
+  return officialSource(video,origin,{savedConfirmed:true});
+}
+function chooseAutoAction({confirmed,clicked,saveButton,dialog,source,elapsed}){
+  if(dialog)return 'manual';
+  if(confirmed&&source)return 'send';
+  if(elapsed>=25000)return 'manual';
+  if(!confirmed&&!clicked&&saveButton)return 'save';
+  return 'wait';
+}
+
+
+
 
 
 const el = (tag,text) => {const n=document.createElement(tag);if(text)n.textContent=text;if(tag==='button')n.type='button';return n;};
 const responseKey = id => 'goat.authorized.response.'+id;
+const progressKey = id => 'goat.authorized.progress.'+id;
 const css = `
   section{font:13px/1.4 system-ui,sans-serif;color:#f1f3f5;background:#262b35;border:1px solid #535b68;border-radius:9px;padding:10px;box-sizing:border-box;text-align:left}
   header,.row{display:flex;align-items:center;gap:7px;flex-wrap:wrap} header{justify-content:space-between} p{margin:8px 0;overflow-wrap:anywhere}
@@ -275,9 +328,14 @@ function makePanel(mount,fixed=false){
     panel.addEventListener(event,e=>e.stopPropagation());
   return {host,panel};
 }
-
 let active=null;
 const sourceCache=new Map();
+const progressMessages={
+  saving:'Saving the video in your TeraBox account…',
+  confirmed:'Save confirmed. Preparing the authorized stream…',
+  manual:'TeraBox needs attention. Switch to its open tab, complete the save and use Play in Telegram.',
+  source:'Authorized stream received. Loading…'
+};
 function inlinePlayer(anchor,link,config){
   const key=shareKey(link.url,config);
   const mount=anchor.closest('.bubble-content-wrapper')||anchor.closest('.message-content-wrapper')||
@@ -286,52 +344,53 @@ function inlinePlayer(anchor,link,config){
   if(active?.key===key&&active.host.isConnected){active.host.scrollIntoView({block:'nearest'});return;}
   active?.close();
   const {host,panel}=makePanel(mount);
-  const header=el('header'),close=el('button','Close'),authorize=el('button','Authorize on TeraBox');
+  const header=el('header'),close=el('button','Close'),authorize=el('button','Retry authorization');
   header.append(el('strong','G.O.A.T'),close);
-  const status=el('p','Save this video to TeraBox if required, then send its authorized stream here.');status.setAttribute('role','status');
+  const status=el('p','Preparing video…');status.setAttribute('role','status');
   const video=el('video');video.playsInline=true;video.hidden=true;video.preload='metadata';
-  panel.append(header,status,authorize,video);
-  let closed=false,loading=false,request=null,listener=null,timer=null,detach=null,observer;
+  authorize.hidden=true;panel.append(header,status,authorize,video);
+  let closed=false,loading=false,request=null,listener=null,progressListener=null,timer=null,detach=null,observer,tab=null;
+  const closeTab=()=>{const old=tab;tab=null;if(old&&!old.closed)old.close?.();};
   const clearPending=()=>{
     if(listener!==null){GM_removeValueChangeListener(listener);listener=null;}
+    if(progressListener!==null){GM_removeValueChangeListener(progressListener);progressListener=null;}
     if(timer)clearTimeout(timer);timer=null;
     if(request){
       if(GM_getValue(REQUEST_KEY,null)?.id===request.id)GM_deleteValue(REQUEST_KEY);
-      GM_deleteValue(responseKey(request.id));request=null;
+      GM_deleteValue(responseKey(request.id));GM_deleteValue(progressKey(request.id));request=null;
     }
   };
   const cleanup=()=>{
-    if(closed)return;closed=true;clearPending();detach?.();observer?.disconnect();
+    if(closed)return;closed=true;clearPending();detach?.();observer?.disconnect();closeTab();
     window.removeEventListener('pagehide',cleanup);host.remove();
     if(active?.host===host)active=null;
   };
   active={key,host,close:cleanup};close.onclick=cleanup;
   observer=new MutationObserver(()=>{if(!host.isConnected)cleanup();});
   observer.observe(document.body,{childList:true,subtree:true});window.addEventListener('pagehide',cleanup);
+  // Close only the tab opened by this script, once real playback advances.
+  video.addEventListener('timeupdate',()=>{if(!video.paused&&video.currentTime>.1&&!video.seeking)closeTab();});
   const play=source=>{
     if(closed)return;
     detach?.();authorize.hidden=true;status.textContent='Loading video…';
+    let attemptedPlay=false;
     try{
       detach=attachAuthorizedHls(video,typeof Hls==='undefined'?null:Hls,source,GM_xmlhttpRequest,(message,ok)=>{
         if(closed)return;
         status.textContent=message;authorize.hidden=ok;authorize.disabled=false;
+        if(ok&&!attemptedPlay){attemptedPlay=true;video.play().catch(()=>{});}
         if(!ok){sourceCache.delete(key);video.hidden=true;video.controls=false;authorize.textContent='Authorize again';}
       });
     }catch{sourceCache.delete(key);authorize.hidden=false;authorize.disabled=false;video.hidden=true;status.textContent='HLS player could not start.';}
   };
-  const cached=sourceCache.get(key);
-  if(cached&&Date.now()-cached.created<SOURCE_TTL)play(cached);
-  else sourceCache.delete(key);
-  authorize.onclick=async()=>{
-    if(closed||loading)return;loading=true;authorize.disabled=true;
-    clearPending();detach?.();video.hidden=true;
-    let tab;
+  const begin=async()=>{
+    if(closed||loading||request)return;loading=true;authorize.disabled=true;authorize.hidden=true;
+    clearPending();closeTab();detach?.();video.hidden=true;
+    status.textContent='Opening TeraBox in the background…';
     try{
-      // Launch the official share directly in the original user gesture.
-      tab=GM_openInTab(link.url,{active:true,insert:true,setParent:true});
       const generated=await createRequest(key);
       if(closed)return;
-      request=generated.request;
+      request={...generated.request,mode:'auto-save'};
       const id=request.id;
       listener=GM_addValueChangeListener(responseKey(id),async(_,old,envelope,remote)=>{
         if(!remote||!envelope||closed||request?.id!==id)return;
@@ -339,33 +398,114 @@ function inlinePlayer(anchor,link,config){
         try{
           const source=await openSource(envelope,generated.privateKey,current);
           if(closed||request?.id!==id)return;
-          if(!source){status.textContent='Invalid or expired authorization. Try again.';clearPending();authorize.disabled=false;return;}
+          if(!source){status.textContent='Invalid or expired authorization. Try again.';clearPending();authorize.hidden=false;authorize.disabled=false;return;}
           clearPending();sourceCache.set(key,source);
-          // Keep only the latest authorized source in memory, no persistent media URLs.
           for(const other of sourceCache.keys())if(other!==key)sourceCache.delete(other);
           setTimeout(()=>{if(sourceCache.get(key)===source)sourceCache.delete(key);},SOURCE_TTL);
           play(source);
-        }catch{if(!closed){clearPending();status.textContent='Authorization could not be received.';authorize.disabled=false;}}
+        }catch{if(!closed){clearPending();status.textContent='Authorization could not be received.';authorize.hidden=false;authorize.disabled=false;}}
+      });
+      progressListener=GM_addValueChangeListener(progressKey(id),(_,old,state,remote)=>{
+        if(remote&&!closed&&request?.id===id&&Object.hasOwn(progressMessages,state))status.textContent=progressMessages[state];
       });
       GM_setValue(REQUEST_KEY,request);
-      status.textContent='On TeraBox: save if needed, play normally past the preview, then select Play in Telegram.';
-      timer=setTimeout(()=>{clearPending();authorize.disabled=false;status.textContent='Authorization expired. Try again.';},REQUEST_TTL);
-    }catch{clearPending();authorize.disabled=false;status.textContent='Could not start authorization.';tab?.close?.();}
+      tab=GM_openInTab(autoTabUrl(link.url,id),{active:false,insert:true,setParent:true});
+      if(tab)tab.onclose=()=>{if(request?.id===id&&!closed){clearPending();status.textContent='TeraBox tab was closed. Try again.';authorize.hidden=false;authorize.disabled=false;}};
+      timer=setTimeout(()=>{clearPending();authorize.hidden=false;authorize.disabled=false;status.textContent='Authorization expired. Try again.';},REQUEST_TTL);
+      // If the link redirects without preserving its marker, explain the manual fallback.
+      setTimeout(()=>{if(request?.id===id&&status.textContent==='Opening TeraBox in the background…')status.textContent=progressMessages.manual;},30000);
+    }catch{clearPending();closeTab();authorize.hidden=false;authorize.disabled=false;status.textContent='Could not start authorization.';}
     finally{loading=false;}
   };
+  authorize.onclick=begin;
+  const cached=sourceCache.get(key);
+  if(cached&&Date.now()-cached.created<SOURCE_TTL)play(cached);
+  else {sourceCache.delete(key);begin();}
 }
+
 function installOfficial(config){
-  let current=null;let sending=false;
+  let current=null,sending=false,ownedTabId=null,auto=null;
+  const readTab=()=>{
+    const req=GM_getValue(REQUEST_KEY,null);
+    if(req?.mode==='auto-save'&&validRequest(req,shareKey(location.href,config))&&tabMatches(location.hash,req.id)){
+      ownedTabId=req.id;
+      GM_getTab(data=>{GM_saveTab({...data,goatAutoId:req.id});});
+    }else GM_getTab(data=>{ownedTabId=data?.goatAutoId||null;});
+  };
+  readTab();
+  const progress=(req,state)=>{if(GM_getValue(REQUEST_KEY,null)?.id===req.id)GM_setValue(progressKey(req.id),state);};
+  const reportManual=(req,message)=>{
+    if(auto){auto.done=true;if(auto.timer)clearInterval(auto.timer);auto.timer=null;if(auto.video)auto.video.muted=auto.wasMuted;}
+    if(current?.id===req.id)current.status.textContent=message;
+    progress(req,'manual');
+  };
+  const sendSource=async(req,source)=>{
+    if(sending||!source||!validRequest(req,shareKey(location.href,config)))return false;
+    sending=true;
+    try{
+      const sealed=await sealSource(source,req);
+      if(GM_getValue(REQUEST_KEY,null)?.id!==req.id)return false;
+      GM_setValue(responseKey(req.id),sealed);
+      setTimeout(()=>GM_deleteValue(responseKey(req.id)),30000);
+      progress(req,'source');
+      if(current?.id===req.id)current.status.textContent='Source sent. Return to Telegram.';
+      return true;
+    }catch{return false;}finally{sending=false;}
+  };
+  const startAuto=(req)=>{
+    if(auto?.id===req.id||ownedTabId!==req.id||req.mode!=='auto-save')return;
+    const prior=GM_getValue(progressKey(req.id),null);
+    if(prior==='manual'||prior==='source')return;
+    auto={id:req.id,started:Date.now(),clicked:prior==='saving'||prior==='confirmed',confirmed:prior==='confirmed',done:false,playAttempted:false,timer:null,video:null,wasMuted:false,previousNotices:new Set()};
+    const state=auto;
+    const tick=async()=>{
+      if(state.done||state.busy)return;
+      if(!validRequest(GM_getValue(REQUEST_KEY,null),shareKey(location.href,config))||GM_getValue(REQUEST_KEY,null)?.id!==req.id){state.done=true;clearInterval(state.timer);return;}
+      state.busy=true;
+      try{
+        const videos=[...document.querySelectorAll('video')];
+        const video=videos.length===1?videos[0]:null;
+        const save=video?detectSaveControl(document):null;
+        state.confirmed ||= hasSavedConfirmation(document,state.clicked,state.previousNotices);
+        const source=video?autoSource(video,location.origin,state.confirmed):null;
+        const action=chooseAutoAction({confirmed:state.confirmed,clicked:state.clicked,saveButton:!!save,dialog:blockingDialog(document),source,elapsed:Date.now()-state.started});
+        if(action==='manual'){reportManual(req,'Complete the official save if needed, then use Play in Telegram.');return;}
+        if(action==='save'){
+          // This runs only in the tab opened for the user's explicit Shift+Alt-click.
+          const prior=GM_getValue(progressKey(req.id),null);
+          state.previousNotices=existingSavedNotices(document);state.clicked=true;
+          if(prior==='saving'||prior==='confirmed')return;
+          progress(req,'saving');save.click();return;
+        }
+        if(state.confirmed){
+          progress(req,'confirmed');
+          if(action==='send'){
+            state.done=true;clearInterval(state.timer);
+            if(!await sendSource(req,source))reportManual(req,'Could not hand off the stream. Use Play in Telegram.');return;
+          }
+          if(video&&!state.playAttempted){
+            state.playAttempted=true;state.video=video;state.wasMuted=video.muted;video.muted=true;
+            video.play().catch(()=>{});
+          }
+        }
+      }catch{reportManual(req,'Automatic save could not be verified. Continue manually.');}
+      finally{state.busy=false;}
+    };
+    state.timer=setInterval(tick,350);tick();
+  };
   const refresh=()=>{
     const req=GM_getValue(REQUEST_KEY,null),key=shareKey(location.href,config);
     if(!validRequest(req,key)){
-      current?.host.remove();current=null;return;
+      current?.host.remove();current=null;if(auto?.timer)clearInterval(auto.timer);
+      if(auto?.video)auto.video.muted=auto.wasMuted;
+      if(auto)auto.done=true;return;
     }
-    if(current?.id===req.id&&current.host.isConnected)return;
+    if(current?.id===req.id&&current.host.isConnected){startAuto(req);return;}
+    if(auto?.timer)clearInterval(auto.timer);
     current?.host.remove();
-    const {host,panel}=makePanel(document.body,true);current={host,id:req.id};
-    const status=el('p','Save the video if required and play normally past the preview. Then send the actual authorized stream to your Telegram player.');
-    status.setAttribute('role','status');
+    const {host,panel}=makePanel(document.body,true);
+    const status=el('p','Preparing authorization. If automatic save cannot be confirmed, use the official save controls and play beyond the preview.');
+    current={host,id:req.id,status};status.setAttribute('role','status');
     const send=el('button','Play in Telegram');panel.append(el('strong','G.O.A.T'),status,send);
     send.onclick=async()=>{
       if(sending)return;
@@ -374,22 +514,17 @@ function installOfficial(config){
       const selected=[...document.querySelectorAll('video')].map(v=>officialSource(v,location.origin)).filter(Boolean);
       if(selected.length!==1){status.textContent='Play your authorized video past 30 seconds first. A single supported official HLS player must be active.';return;}
       if(!window.confirm('Confirm you have saved or own this video and TeraBox grants you full playback. Send its authorized media source to your G.O.A.T player?'))return;
-      sending=true;send.disabled=true;
-      try{
-        const sealed=await sealSource(selected[0],latest);
-        if(GM_getValue(REQUEST_KEY,null)?.id!==latest.id){status.textContent='Request cancelled.';return;}
-        GM_setValue(responseKey(latest.id),sealed);
-        // Ciphertext only is stored. Recipient removes it immediately upon acceptance.
-        setTimeout(()=>GM_deleteValue(responseKey(latest.id)),30000);
-        status.textContent='Source sent. Return to Telegram.';
-      }catch{status.textContent='Unable to send the source.';}
-      finally{sending=false;send.disabled=false;}
+      if(auto?.timer)clearInterval(auto.timer);if(auto)auto.done=true;
+      send.disabled=true;
+      if(!await sendSource(latest,selected[0]))status.textContent='Unable to send the source.';
+      send.disabled=false;
     };
+    startAuto(req);
   };
   refresh();
   const listener=GM_addValueChangeListener(REQUEST_KEY,refresh);
-  const interval=setInterval(refresh,1500);
-  window.addEventListener('pagehide',()=>{clearInterval(interval);GM_removeValueChangeListener(listener);current?.host.remove();},{once:true});
+  const interval=setInterval(refresh,750);
+  window.addEventListener('pagehide',()=>{clearInterval(interval);if(auto?.timer)clearInterval(auto.timer);GM_removeValueChangeListener(listener);current?.host.remove();},{once:true});
 }
 function startAuthorizedInline(){
   let config;
@@ -404,7 +539,7 @@ function startAuthorizedInline(){
     if(!link||!anchor.closest('.bubble-content-wrapper,.message-content-wrapper,.translatable-message,.bubble'))return;
     event.preventDefault();event.stopImmediatePropagation();inlinePlayer(anchor,link,config);
   },true);
-  console.info('[G.O.A.T] Authorized inline 0.9.1 ready. Shift+Alt-click a supported link.');
+  console.info('[G.O.A.T] Authorized inline 0.10.0 ready. Shift+Alt-click to authorize and play.');
 }
 
 startAuthorizedInline();

@@ -21,12 +21,12 @@ export function mediaUrl(input) {
       MEDIA_HOSTS.some(h => u.hostname === h || u.hostname.endsWith('.'+h)) ? u : null;
   } catch { return null; }
 }
-export function officialSource(video, origin) {
+export function officialSource(video, origin, options = {}) {
   const u = mediaUrl(video?.currentSrc);
   if (!u || u.origin !== origin || u.pathname !== '/share/streaming' || video.srcObject ||
       video.error || video.readyState < 2 || video.seeking || !Number.isFinite(video.duration) ||
       !Number.isFinite(video.currentTime) || video.duration <= 0 ||
-      video.currentTime <= (video.duration > 30 ? 30 : Math.min(1,video.duration*.5)) || video.currentTime >= video.duration) return null;
+      (!options.savedConfirmed && (video.currentTime <= (video.duration > 30 ? 30 : Math.min(1,video.duration*.5)) || video.currentTime >= video.duration))) return null;
   return {url:u.href,duration:video.duration};
 }
 export function validRequest(req, key, now = Date.now()) {
