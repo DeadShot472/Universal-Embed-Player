@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readShareMetadata, metadataShareId, extractPageToken } from '../src/metadata-provider.mjs';
+import { readShareMetadata, metadataShareId, extractPageToken, describeMediaMetadata } from '../src/metadata-provider.mjs';
 import { parseShareUrl } from '../src/share-url.mjs';
 
 const config = { domains: ['terabox.com', '1024tera.com'] };
@@ -51,4 +51,15 @@ test('reports API refusal and does not attempt alternate paths', async () => {
       : { finalUrl: url, responseText: '{"errno":123,"errmsg":"private details"}' };
   }), /TeraBox metadata error: 123/);
   assert.equal(calls, 2);
+});
+
+test('reports media field shapes without exposing the URL or presuming permission', () => {
+  const d = describeMediaMetadata({ dlink: 'https://example.invalid/secret?token=private', play_forbid: '1',
+    duration: 90, width: 1920, height: 1080 }, 0);
+  assert.deepEqual(d, { item: 1, directLink: 'https-url', playForbidRaw: '1', durationRaw: 90,
+    width: 1920, height: 1080, mediaAuthorization: 'unverified' });
+  assert.equal(describeMediaMetadata({}, 1).directLink, 'missing');
+  assert.equal(describeMediaMetadata({ dlink: '', play_forbid: 'secret' }, 2).playForbidRaw, 'other');
+  assert.equal(describeMediaMetadata({ dlink: 'javascript:alert(1)' }, 3).directLink, 'other');
+  assert.ok(!JSON.stringify(d).includes('private'));
 });

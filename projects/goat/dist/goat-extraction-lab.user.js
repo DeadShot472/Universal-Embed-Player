@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         G.O.A.T - Extraction Lab
 // @namespace    https://github.com/DeadShot472
-// @version      0.2.0
+// @version      0.2.1
 // @description  TeraBox share metadata diagnostic; no media resolver
 // @author       DeadShot472
 // @match        https://web.telegram.org/*
@@ -106,6 +106,26 @@ function extractPageToken(html) {
   return null;
 }
 
+// Report response shape only; a flag value or URL format is not authorization.
+function describeMediaMetadata(file, index) {
+  const value = file?.dlink;
+  let directLink = value == null ? 'missing' : 'empty';
+  if (typeof value === 'string' && value.trim()) {
+    directLink = 'other';
+    try {
+      const u = new URL(value);
+      if (u.protocol === 'https:' && !u.username && !u.password) directLink = 'https-url';
+    } catch { /* Non-URL value. */ }
+  } else if (value != null && typeof value !== 'string') directLink = 'other';
+  const flag = file?.play_forbid;
+  const playForbidRaw = flag == null ? 'missing' :
+    flag === '0' || flag === 0 ? '0' : flag === '1' || flag === 1 ? '1' : 'other';
+  const number = x => typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : null;
+  return { item: index + 1, directLink, playForbidRaw,
+    durationRaw: number(file?.duration), width: number(file?.width), height: number(file?.height),
+    mediaAuthorization: 'unverified' };
+}
+
 async function readShareMetadata(input, config, request, onStatus = () => {}) {
   const original = parseShareUrl(input, config);
   if (!metadataShareId(original)) throw new Error('Unsupported share URL.');
@@ -143,7 +163,8 @@ async function readShareMetadata(input, config, request, onStatus = () => {}) {
       errno: 0,
       fileCount: files.length,
       directUrlPresent: payload.list.filter(f => typeof f?.dlink === 'string' && Boolean(f.dlink)).length,
-      firstPageOnly: true
+      firstPageOnly: true,
+      mediaFields: payload.list.map(describeMediaMetadata)
     }
   };
 }
@@ -182,7 +203,7 @@ async function loadLabConfig() {
 async function runLab() {
   const input = window.prompt('Enter a TeraBox share URL that you have permission to access:');
   if (!input) return;
-  console.group('G.O.A.T - Extraction Lab 0.2.0');
+  console.group('G.O.A.T - Extraction Lab 0.2.1');
   try {
     const started = performance.now();
     const config = await loadLabConfig();
@@ -197,7 +218,8 @@ async function runLab() {
       Filename: f.name, SizeMiB: f.sizeBytes === null ? 'Unknown' : (f.sizeBytes / 1048576).toFixed(2),
       Directory: f.isDirectory, Media: f.mediaStatus
     })));
-    console.info(label, 'Metadata diagnostics:', result.diagnostics);
+    console.info(label, 'Metadata diagnostics:', { errno: result.diagnostics.errno, fileCount: result.diagnostics.fileCount, directUrlPresent: result.diagnostics.directUrlPresent, firstPageOnly: result.diagnostics.firstPageOnly });
+    console.table(result.diagnostics.mediaFields);
     console.info(label, 'Completed in ' + Math.round(performance.now() - started) + ' ms');
     alert('Metadata received: ' + result.files.length + ' item(s). See console. Playback is not implemented.');
   } catch (error) {
@@ -209,8 +231,8 @@ async function runLab() {
     alert(clean);
   } finally { console.groupEnd(); }
 }
-GM_registerMenuCommand('Test TeraBox Extraction v0.2.0', runLab);
-console.info(label, 'Extraction Lab v0.2.0 initialized (metadata only).');
+GM_registerMenuCommand('Test TeraBox Extraction v0.2.1', runLab);
+console.info(label, 'Extraction Lab v0.2.1 initialized (metadata only).');
 
 
 })();

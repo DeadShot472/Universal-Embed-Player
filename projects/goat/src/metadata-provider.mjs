@@ -23,6 +23,26 @@ export function extractPageToken(html) {
   return null;
 }
 
+// Report response shape only; a flag value or URL format is not authorization.
+export function describeMediaMetadata(file, index) {
+  const value = file?.dlink;
+  let directLink = value == null ? 'missing' : 'empty';
+  if (typeof value === 'string' && value.trim()) {
+    directLink = 'other';
+    try {
+      const u = new URL(value);
+      if (u.protocol === 'https:' && !u.username && !u.password) directLink = 'https-url';
+    } catch { /* Non-URL value. */ }
+  } else if (value != null && typeof value !== 'string') directLink = 'other';
+  const flag = file?.play_forbid;
+  const playForbidRaw = flag == null ? 'missing' :
+    flag === '0' || flag === 0 ? '0' : flag === '1' || flag === 1 ? '1' : 'other';
+  const number = x => typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : null;
+  return { item: index + 1, directLink, playForbidRaw,
+    durationRaw: number(file?.duration), width: number(file?.width), height: number(file?.height),
+    mediaAuthorization: 'unverified' };
+}
+
 export async function readShareMetadata(input, config, request, onStatus = () => {}) {
   const original = parseShareUrl(input, config);
   if (!metadataShareId(original)) throw new Error('Unsupported share URL.');
@@ -60,7 +80,8 @@ export async function readShareMetadata(input, config, request, onStatus = () =>
       errno: 0,
       fileCount: files.length,
       directUrlPresent: payload.list.filter(f => typeof f?.dlink === 'string' && Boolean(f.dlink)).length,
-      firstPageOnly: true
+      firstPageOnly: true,
+      mediaFields: payload.list.map(describeMediaMetadata)
     }
   };
 }

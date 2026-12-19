@@ -4,7 +4,7 @@ const files = ['share-url.mjs', 'metadata.mjs', 'metadata-provider.mjs', 'lab-en
 const header = `// ==UserScript==
 // @name         G.O.A.T - Extraction Lab
 // @namespace    https://github.com/DeadShot472
-// @version      0.2.0
+// @version      0.2.1
 // @description  TeraBox share metadata diagnostic; no media resolver
 // @author       DeadShot472
 // @match        https://web.telegram.org/*

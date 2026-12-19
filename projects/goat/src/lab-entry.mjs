@@ -31,7 +31,7 @@ async function loadLabConfig() {
 async function runLab() {
   const input = window.prompt('Enter a TeraBox share URL that you have permission to access:');
   if (!input) return;
-  console.group('G.O.A.T - Extraction Lab 0.2.0');
+  console.group('G.O.A.T - Extraction Lab 0.2.1');
   try {
     const started = performance.now();
     const config = await loadLabConfig();
@@ -46,7 +46,8 @@ async function runLab() {
       Filename: f.name, SizeMiB: f.sizeBytes === null ? 'Unknown' : (f.sizeBytes / 1048576).toFixed(2),
       Directory: f.isDirectory, Media: f.mediaStatus
     })));
-    console.info(label, 'Metadata diagnostics:', result.diagnostics);
+    console.info(label, 'Metadata diagnostics:', { errno: result.diagnostics.errno, fileCount: result.diagnostics.fileCount, directUrlPresent: result.diagnostics.directUrlPresent, firstPageOnly: result.diagnostics.firstPageOnly });
+    console.table(result.diagnostics.mediaFields);
     console.info(label, 'Completed in ' + Math.round(performance.now() - started) + ' ms');
     alert('Metadata received: ' + result.files.length + ' item(s). See console. Playback is not implemented.');
   } catch (error) {
@@ -58,5 +59,5 @@ async function runLab() {
     alert(clean);
   } finally { console.groupEnd(); }
 }
-GM_registerMenuCommand('Test TeraBox Extraction v0.2.0', runLab);
-console.info(label, 'Extraction Lab v0.2.0 initialized (metadata only).');
+GM_registerMenuCommand('Test TeraBox Extraction v0.2.1', runLab);
+console.info(label, 'Extraction Lab v0.2.1 initialized (metadata only).');
