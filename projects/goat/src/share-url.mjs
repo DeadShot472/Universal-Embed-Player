@@ -2,7 +2,7 @@
 const SHARE_CODE = /^[A-Za-z0-9_-]{1,256}$/;
 const normalizeHostname = hostname => hostname.toLowerCase().replace(/^www\./, '');
 
-export function parseShareUrl(input, config) {
+export function validateShareOrigin(input, config) {
   if (typeof input !== 'string' || !Array.isArray(config?.domains)) return null;
   let url;
   try { url = new URL(input); } catch { return null; }
@@ -11,6 +11,13 @@ export function parseShareUrl(input, config) {
   if (!config.domains.some(domain => typeof domain === 'string' &&
     normalizeHostname(domain.trim()) === hostname)) return null;
 
+  return url;
+}
+
+export function parseShareUrl(input, config) {
+  const url = validateShareOrigin(input, config);
+  if (!url) return null;
+  const hostname = normalizeHostname(url.hostname);
   const shortPath = /^\/s\/([^/]+)\/?$/.exec(url.pathname);
   const queryCodes = url.searchParams.getAll('surl');
   const supportedPath = ['/share/init', '/share/link'].includes(url.pathname);

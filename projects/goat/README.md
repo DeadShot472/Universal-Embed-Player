@@ -1,27 +1,31 @@
 # G.O.A.T for Telegram — browser-native development
 
-This is the development workspace for a future replacement of the existing iframe-based G.O.A.T userscript. The existing scripts and config/allowed-domains.json at the repository root remain unchanged.
+This workspace preserves the existing iframe-based script and root domain configuration.
 
 ## Status
 
-- Phase 1: URL recognition and metadata contract (implemented with synthetic fixture tests).
-- Phase 2: Integrate and verify the earlier metadata extractor on a share owned by the tester.
-- Phase 3: Investigate authorized file access; use the official download or streaming workflow only where permitted. No external resolver, account sharing, CAPTCHA bypass, or access-restriction circumvention.
-- Phase 4: Verify direct MP4/HLS playback, seeking and browser compatibility.
-- Phase 5: Integrate with Telegram Web and build a single installable userscript.
+- Extraction Lab 0.2.0 integrates the supplied 0.1.1 metadata workflow into separate modules.
+- The lab requests the public share page and lists the first 100 root entries; no folder recursion or pagination yet.
+- The centralized domain JSON is loaded anonymously at each test; its entries are intersected with the original lab's six explicitly granted TeraBox domains.
+- The browser uses its existing TeraBox session for permitted metadata requests. Redirect destinations and response origins are checked after requests; intermediate redirects are handled by the userscript manager, not individually validated.
+- Missing tokens and rejected metadata requests stop the workflow; there is no third-party resolver or fallback.
+- Direct-link presence is a diagnostic only. URLs and session tokens are not printed or persisted. File names are displayed locally in the console.
+- No live playback, HLS or Range seeking is implemented. Synthetic unit tests do not prove current service compatibility.
 
-No live media resolver or installable userscript is included yet.
+## Install the diagnostic lab
 
-## Development
+Open dist/goat-extraction-lab.user.js with Tampermonkey. Disable the older Extraction Lab first; the original Telegram player may remain installed. Refresh Telegram Web, open the Tampermonkey menu, and select Test TeraBox Extraction v0.2.0. Enter a share you have permission to access. Open F12 > Console and check the metadata summary; do not share private filenames, links, cookies or tokens.
 
-Requires Node.js 18+ for local tests only. The core modules are plain browser-compatible JavaScript with no Node dependencies.
+## Local development
+
+Node.js 18+ is required only for the development build and unit tests. Browser runtime has no package dependencies.
 
 From the repository root:
 
 ```sh
 node --test projects/goat/tests/*.test.mjs
+node projects/goat/build.mjs
+node --check projects/goat/dist/goat-extraction-lab.user.js
 ```
 
-The domain list is supplied by the caller from the existing centralized configuration. An automatic network loader is not included yet. Do not log or commit real share URLs, cookies, access tokens, private API responses or signed media URLs.
-
-The earlier metadata-test userscript itself has not yet been supplied; the normalizer is a proposed contract, not a confirmed live API implementation.
+Next: validate the lab on a permitted share; then investigate authorized original-file delivery through the official workflow. Do not use external resolver services or circumvent access restrictions.
