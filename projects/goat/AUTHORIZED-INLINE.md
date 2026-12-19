@@ -1,4 +1,4 @@
-# G.O.A.T 0.9.0 — Authorized inline HLS (integration candidate)
+# G.O.A.T 0.9.1 — Authorized inline HLS (integration candidate)
 
 This is an actual HLS player placed in Telegram's message bubble, not a mirror,
 iframe, screen capture, file-download flow or third-party resolver. The only
@@ -6,7 +6,7 @@ upstream source is the official player's unmodified HTTPS HLS URL after the user
 has confirmed their account is allowed to view that file in full.
 
 ## Install and try
-1. Use recent Tampermonkey supporting redirect control (build 6180+). Disable
+1. Use Tampermonkey stable 4.19+ or beta build 6180+ supporting redirect control. Disable
    earlier G.O.A.T test scripts and install dist/goat-authorized-inline.user.js.
 2. Reload Telegram; Shift+Alt-click a supported share link.
 3. Click Authorize on TeraBox. On that official page sign in if needed, save

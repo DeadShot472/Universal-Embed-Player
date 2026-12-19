@@ -1,9 +1,15 @@
 import {mediaUrl,matchesDuration} from './authorized-handoff.mjs';
 const MAX_RESPONSE = 32 * 1024 * 1024;
 export function supportsRedirectGuard(info) {
-  if(info?.scriptHandler !== 'Tampermonkey')return false;
-  const parts=String(info.version||'').split('.').map(Number);
-  return parts.every(Number.isFinite) && (parts[0]>5 || (parts[0]===5 && parts[2]>=6180));
+  if(!/^Tampermonkey(?: Beta)?$/i.test(info?.scriptHandler||''))return false;
+  const match=/^(\d+)\.(\d+)(?:\.(\d+))?$/.exec(String(info.version||''));
+  if(!match)return false;
+  const major=Number(match[1]),minor=Number(match[2]),patch=Number(match[3]||0);
+  // Stable releases use ordinary semantic versions; beta builds use a large build suffix.
+  // Redirect control first appeared in 4.19.6180; stable 4.19.0 followed it.
+  if(major<4 || (major===4 && minor<19))return false;
+  if(patch>=1000 && patch<6180)return false;
+  return true;
 }
 function statsObject() {
   return {aborted:false,loaded:0,total:0,retry:0,chunkCount:0,bwEstimate:0,

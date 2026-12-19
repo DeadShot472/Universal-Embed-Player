@@ -136,7 +136,8 @@ function installOfficial(config){
 }
 export function startAuthorizedInline(){
   let config;
-  if(!supportsRedirectGuard(typeof GM_info==='undefined'?null:GM_info)){console.warn('[G.O.A.T] Recent Tampermonkey required (redirect guard).');return;}
+  const manager=typeof GM_info==='undefined'?null:GM_info;
+  if(!supportsRedirectGuard(manager)){console.warn('[G.O.A.T] Tampermonkey 4.19+ required for safe redirect control. Detected:',manager?.scriptHandler||'unknown',manager?.version||'unknown');return;}
   try{config=JSON.parse(GM_getResourceText('goatDomains'));}catch{return;}
   if(location.hostname!=='web.telegram.org'){installOfficial(config);return;}
   window.addEventListener('click',event=>{
@@ -146,5 +147,5 @@ export function startAuthorizedInline(){
     if(!link||!anchor.closest('.bubble-content-wrapper,.message-content-wrapper,.translatable-message,.bubble'))return;
     event.preventDefault();event.stopImmediatePropagation();inlinePlayer(anchor,link,config);
   },true);
-  console.info('[G.O.A.T] Authorized inline 0.9.0 ready. Shift+Alt-click a supported link.');
+  console.info('[G.O.A.T] Authorized inline 0.9.1 ready. Shift+Alt-click a supported link.');
 }

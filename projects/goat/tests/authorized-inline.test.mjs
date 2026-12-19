@@ -94,6 +94,12 @@ test('native HLS inline player stays hidden until matching VOD playlist',()=>{
 
 test('requires a Tampermonkey release with redirect control',()=>{
   assert.ok(supportsRedirectGuard({scriptHandler:'Tampermonkey',version:'5.6.6239'}));
+  for(const version of ['4.19.0','4.19.6180','5.0.0','5.3.3','5.4.1','5.5','6.0.0'])
+    assert.ok(supportsRedirectGuard({scriptHandler:'Tampermonkey',version}),version);
+  assert.ok(supportsRedirectGuard({scriptHandler:'Tampermonkey Beta',version:'5.6.6239'}));
+  assert.equal(supportsRedirectGuard({scriptHandler:'Tampermonkey',version:'4.19.6177'}),false);
+  assert.equal(supportsRedirectGuard({scriptHandler:'Tampermonkey',version:'4.18.1'}),false);
+  assert.equal(supportsRedirectGuard({scriptHandler:'Tampermonkey',version:'unknown'}),false);
   assert.equal(supportsRedirectGuard({scriptHandler:'Tampermonkey',version:'5.1.6194'}),true);
   assert.equal(supportsRedirectGuard({scriptHandler:'Tampermonkey',version:'5.1.6100'}),false);
   assert.equal(supportsRedirectGuard({scriptHandler:'Violentmonkey',version:'9.0.0'}),false);
