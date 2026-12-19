@@ -23,7 +23,7 @@ export function parseShareUrl(input, config) {
   const hostname = normalizeHostname(url.hostname);
   const shortPath = /^\/s\/([^/]+)\/?$/.exec(url.pathname);
   const queryCodes = url.searchParams.getAll('surl');
-  const supportedPath = ['/share/init', '/share/link'].includes(url.pathname);
+  const supportedPath = ['/share/init', '/share/link', '/sharing/link'].includes(url.pathname);
   const code = shortPath && queryCodes.length === 0
     ? shortPath[1]
     : supportedPath && queryCodes.length === 1 ? queryCodes[0] : null;

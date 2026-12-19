@@ -89,3 +89,12 @@ The tester's offline summary contained 239 total requests, 16 media entries: fou
 The public HLS lab has already succeeded in Telegram Web. No additional traffic capture or reproduction of private URLs is needed for this stage.
 
 The official Open Platform documentation also describes authorized shared-file and account-file download operations, with application registration and access tokens: https://www.terabox.com/integrations/docs/taiwan and https://www.terabox.com/integrations/docs/hindi . These document downloads, not necessarily externally embeddable HLS playback. Before implementing remote media resolution, establish provider-approved application access and permitted external delivery; keep confidential credentials off the browser and out of GitHub. Do not replay private web-player requests or work around share preview restrictions. Optional official-page handoff and local player remain compatible with a serverless approach.
+
+
+### Telegram integration preview (v0.5.0)
+
+The separate integration preview adds a user-initiated share-actions dialog. Alt-click a supported Telegram Web share link (ordinary clicks are unchanged), or select G.O.A.T: Open share actions in Tampermonkey. The dialog offers Open official share, Inspect metadata, and Play local video. It does not request media from extracted links, automatically save files, or bypass preview limits. Existing scripts remain unchanged; disable the original link-intercepting player during the integration test to prevent conflicting click handlers.
+
+Domain list is fetched once at startup; fail closed if unavailable. Metadata requests occur only when Inspect is clicked, and local media stays on-device. The official share opens in a new tab with no opener/referrer. The /sharing/link form observed on the official site is now recognized by the common parser. Build: node projects/goat/build-integration.mjs. The integration preview does not include the public HLS sample (separate lab) or a working remote resolver. DOM behavior needs live Telegram testing.
+
+Official developer access: the published Open Platform application process describes provider approval, application credentials and confidential token exchange. Ask TeraBox for the current application procedure and permitted browser media-delivery capabilities. Do not supply personal cookies or any application secrets to chat or GitHub; the application registration is not yet completed.
