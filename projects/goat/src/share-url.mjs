@@ -1,0 +1,23 @@
+// Pure browser-compatible URL recognition; does not contact any service.
+const SHARE_CODE = /^[A-Za-z0-9_-]{1,256}$/;
+const normalizeHostname = hostname => hostname.toLowerCase().replace(/^www\./, '');
+
+export function parseShareUrl(input, config) {
+  if (typeof input !== 'string' || !Array.isArray(config?.domains)) return null;
+  let url;
+  try { url = new URL(input); } catch { return null; }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+  const hostname = normalizeHostname(url.hostname);
+  if (!config.domains.some(domain => typeof domain === 'string' &&
+    normalizeHostname(domain.trim()) === hostname)) return null;
+
+  const shortPath = /^\/s\/([^/]+)\/?$/.exec(url.pathname);
+  const queryCodes = url.searchParams.getAll('surl');
+  const supportedPath = ['/share/init', '/share/link'].includes(url.pathname);
+  const code = shortPath && queryCodes.length === 0
+    ? shortPath[1]
+    : supportedPath && queryCodes.length === 1 ? queryCodes[0] : null;
+  if (!code || !SHARE_CODE.test(code)) return null;
+  url.hash = '';
+  return Object.freeze({ url: url.href, hostname, shareCode: code });
+}
