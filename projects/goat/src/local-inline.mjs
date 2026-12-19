@@ -31,19 +31,18 @@ export function openInline(anchor,link,doc=document){
     button,a{font:inherit;color:inherit;background:#34475c;border:1px solid #64758a;border-radius:6px;padding:6px 8px;text-decoration:none;cursor:pointer} input[type=url]{font:inherit;width:100%;min-width:0;box-sizing:border-box;background:#131c29;color:#fff;border:1px solid #64758a;padding:7px;border-radius:5px}
     video{width:100%;max-height:60vh;display:block;border-radius:6px;background:#000;object-fit:contain} p{margin:7px 0;overflow-wrap:anywhere} [hidden]{display:none!important}
   `);
-  const panel=el('section'),top=el('div');top.className='row';top.append(el('h3','G.O.A.T • Local video'));
+  const panel=el('section'),top=el('div');top.className='row';top.append(el('h3','G.O.A.T • Video'));
   const close=el('button','Close');top.append(close);
   const row=el('div');row.className='row';
   const official=el('a','Download on TeraBox');official.href=link.url;official.target='_blank';official.rel='noopener noreferrer';
   const catalog=el('a','Local media catalog');catalog.href=LOCAL_ORIGIN+'/';catalog.target='_blank';catalog.rel='noopener noreferrer';
   const fileButton=el('button','Choose video file');
   row.append(official,catalog,fileButton);
-  const urlInput=el('input');urlInput.type='url';urlInput.placeholder='Paste local media URL';urlInput.setAttribute('aria-label','Local media URL');urlInput.autocomplete='off';
-  const load=el('button','Play local stream');
+  const load=el('button','Paste G.O.A.T stream URL');
   const file=el('input');file.type='file';file.accept='video/*';file.hidden=true;
-  const status=el('p','Download the authorized file on TeraBox, then select it or paste its G.O.A.T local URL.');status.setAttribute('role','status');
+  const status=el('p','Use the media catalog to register an authorized download URL for streaming, or select a local file.');status.setAttribute('role','status');
   const video=el('video');video.controls=true;video.playsInline=true;video.preload='metadata';video.hidden=true;
-  panel.append(top,row,urlInput,load,file,status,video);root.append(style,panel);
+  panel.append(top,row,load,file,status,video);root.append(style,panel);
   mount.append(host);mounted.set(mount,host);
   let objectUrl=null,closed=false,observer;
   const clear=()=>{
@@ -56,9 +55,11 @@ export function openInline(anchor,link,doc=document){
     video.src=src;status.textContent='Loading video…';
   };
   load.onclick=()=>{
-    const url=localMediaUrl(urlInput.value.trim());
+    const input=doc.defaultView.prompt('Paste the local G.O.A.T catalog URL (not the TeraBox download address):');
+    if(!input)return;
+    const url=localMediaUrl(input.trim());
     if(!url){status.textContent='Only a G.O.A.T URL from the local catalog is accepted.';return;}
-    urlInput.value='';show(url,false);
+    show(url,false);
   };
   fileButton.onclick=()=>file.click();
   file.onchange=()=>{
@@ -67,7 +68,7 @@ export function openInline(anchor,link,doc=document){
     const src=URL.createObjectURL(selected);show(src,true);objectUrl=src;file.value='';
   };
   video.addEventListener('loadedmetadata',()=>{status.textContent='Loaded. Press play or seek using the native controls.';});
-  video.addEventListener('playing',()=>{status.textContent='Playing locally.';});
+  video.addEventListener('playing',()=>{status.textContent='Playing through G.O.A.T.';});
   video.addEventListener('error',()=>{status.textContent='Unable to play. Check the local server and browser permissions, or choose the downloaded file directly.';});
   const cleanup=()=>{if(closed)return;closed=true;observer?.disconnect();clear();host.remove();mounted.delete(mount);};
   close.onclick=cleanup;
@@ -85,5 +86,5 @@ export function startInline(){
     const link=parseShareUrl(anchor?.href,config);if(!link)return;
     event.preventDefault();event.stopImmediatePropagation();openInline(anchor,link);
   },true);
-  console.info('[G.O.A.T Inline] 0.7.0 ready. Shift+Alt-click a supported share link.');
+  console.info('[G.O.A.T Inline] 0.7.1 ready. Shift+Alt-click a supported share link.');
 }

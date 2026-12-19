@@ -50,3 +50,43 @@ Range tests use synthetic bytes and real loopback HTTP requests, not an actual
 video decoder. The live Telegram DOM layout and browser media playback are
 not verified here. This is the first usable local-delivery path; authorized
 download-free remote retrieval remains a distinct future provider.
+
+## 0.7.1 — on-demand authorized download relay (no file saved)
+
+The Telegram inline URL field was intercepted by Telegram keyboard handlers.
+Use **Paste G.O.A.T stream URL**; a browser-native prompt accepts the local
+capability URL without typing into Telegram chat.
+
+For users who do not want a complete Windows download:
+1. On your account's official TeraBox page, initiate an authorized download.
+   If the browser exposes Copy download link in its Downloads UI, pause/cancel
+   the transfer and copy that direct download address locally.
+2. Start the updated backend (it can run with an empty media folder). Open
+   http://127.0.0.1:43127/ directly. Paste the official direct download address
+   into the local registration form and choose Verify and register.
+3. The backend checks bytes=0-0. It accepts only a valid HTTP 206 with an exact
+   single byte Content-Range and supported video type. It rejects a full 200,
+   redirect, denial, error, or unsupported format; it never retries with cookies,
+   spoofed client metadata or altered request parameters.
+4. Copy the generated local capability URL, not the original signed download
+   address. Use Paste G.O.A.T stream URL in Telegram. Media bytes are transferred
+   from the already-authorized download resource directly to the local player
+   on demand, in ranges capped at 4 MiB. No complete file is written to disk.
+
+Do not copy raw signed links into chat, GitHub, or Telegram. The local registry
+keeps the original URL in process memory only. Closing the server clears it.
+Only exact supported HTTPS TeraBox file/download hosts/paths are accepted;
+DNS must resolve to public IPv4, TLS verification remains enabled, redirects
+are rejected. No cookies or account session tokens are forwarded. This is
+for a download link the user is authorized to use; it does not grant access
+to a preview-restricted share. If the site requires session-bound retrieval
+or does not accept normal ranges, this provider stops. The backend does not
+try unofficial endpoints or bypass those controls.
+
+Actual TeraBox direct-link availability, CDN host/path and browser playback
+are **not yet validated**. The remote tests simulate an upstream responder
+and use real loopback HTTP, not a live TeraBox signed link. Some browsers may
+not handle the bounded range replies or local network permission. If this
+fails, report only the generic error and, if needed, the download hostname
+(no URL, tokens or query parameters). No further download is required just
+to demonstrate the local player.

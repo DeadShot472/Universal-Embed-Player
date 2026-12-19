@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {registerRemote,openRemoteRange} from './remote.mjs';
 import {randomBytes} from 'node:crypto';
 import {lstat, realpath, open, readdir, mkdir} from 'node:fs/promises';
 import {basename, extname, join, resolve} from 'node:path';
@@ -44,7 +45,7 @@ export async function collectFiles(inputs) {
   return files;
 }
 
-export function createMediaServer(files) {
+export function createMediaServer(files, remoteRequest) {
   return http.createServer(async(req,res)=>{
     const port=res.socket.localPort, local='http://'+HOST+':'+port;
     const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
@@ -54,13 +55,25 @@ export function createMediaServer(files) {
     if(origin && origin!==ORIGIN && origin!==local)return reply(403,'Origin not accepted');
     if(!origin && ['cross-site','same-site'].includes(req.headers['sec-fetch-site']) &&
        !(req.url==='/' && req.method==='GET' && req.headers['sec-fetch-mode']==='navigate' && req.headers['sec-fetch-dest']==='document'))return reply(403,'Explicit media origin required');
+    if(req.url==='/register' && req.method==='POST'){
+      if(origin!==local || req.headers['content-type']?.split(';')[0]!=='application/x-www-form-urlencoded')return reply(403,'Local form only');
+      let body='';
+      try{
+        for await(const chunk of req){body+=chunk.toString();if(body.length>10000){return reply(413,'Input too large');}}
+        const raw=new URLSearchParams(body).get('download')||'';
+        const remote=await registerRemote(raw,remoteRequest);
+        // Keep the signed download URL exclusively in local server memory.
+        files.set(remote.id,remote);
+        res.writeHead(303,{...headers,Location:'/'});return res.end();
+      }catch{ return reply(422,'Could not verify an authorized direct-video byte range. Check the official download URL, host, format, or expiry. No full download or retry.');}
+    }
     if(!['GET','HEAD','OPTIONS'].includes(req.method))return reply(405,'Method not allowed',{Allow:'GET, HEAD, OPTIONS'});
     const match=/^\/media\/([a-f0-9]{48})$/.exec(req.url||'');
     if(req.url==='/'){
       if(origin===ORIGIN || req.method==='OPTIONS')return reply(403,'Local catalog only');
       const rows=[...files].map(([id,f])=>'<article><strong>'+escape(f.name)+'</strong><p>'+Math.round(f.size/1048576)+' MiB</p><input readonly value="'+local+'/media/'+id+'" aria-label="Media URL" /><p><a href="/media/'+id+'">Open local video</a></p></article>').join('');
-      const html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>G.O.A.T Local Media</title><style>body{font:16px system-ui;background:#171e29;color:#e9eff6;margin:40px auto;max-width:780px;padding:0 16px}article{background:#253143;padding:16px;margin:12px 0;border-radius:10px}input{width:95%;padding:8px;background:#0e1620;color:#e9eff6;border:1px solid #64748b}a{color:#9acaff}p{margin:8px 0}</style><h1>G.O.A.T Local Media</h1><p>Copy the local URL for the authorized video into your Telegram bubble. URLs expire when the server stops. Keep them on this device.</p>'+(rows||'<p>No supported videos. Add a completed download to the media directory and restart.</p>')+'</html>';
-      res.writeHead(200,{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",'X-Frame-Options':'DENY'});return res.end(req.method==='HEAD'?undefined:html);
+      const html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>G.O.A.T Local Media</title><style>body{font:16px system-ui;background:#171e29;color:#e9eff6;margin:40px auto;max-width:780px;padding:0 16px}article{background:#253143;padding:16px;margin:12px 0;border-radius:10px}input{width:95%;padding:8px;background:#0e1620;color:#e9eff6;border:1px solid #64748b}a{color:#9acaff}p{margin:8px 0}</style><h1>G.O.A.T Media</h1><h2>Stream an authorized download without saving</h2><p>Paste the official download address here, not into Telegram. The server verifies a single byte range without cookies. Links stay in memory until restart.</p><form method="post" action="/register"><input name="download" type="url" required autocomplete="off" placeholder="Official direct download URL" aria-label="Official download URL"><button type="submit">Verify and register</button></form><p>Copy the local URL for the authorized video into your Telegram bubble. URLs expire when the server stops. Keep them on this device.</p>'+(rows||'<p>No supported videos. Add a completed download to the media directory and restart.</p>')+'</html>';
+      res.writeHead(200,{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",'X-Frame-Options':'DENY'});return res.end(req.method==='HEAD'?undefined:html);
     }
     if(!match || !files.has(match[1]))return reply(404,'Unknown media');
     const cors=origin===ORIGIN?{'Access-Control-Allow-Origin':ORIGIN,'Vary':'Origin','Access-Control-Expose-Headers':'Accept-Ranges, Content-Range, Content-Length'}:{};
@@ -71,6 +84,23 @@ export function createMediaServer(files) {
       res.writeHead(204,{...headers,...cors,'Access-Control-Allow-Methods':'GET, HEAD','Access-Control-Allow-Headers':'Range'});return res.end();
     }
     const file=files.get(match[1]);
+    if(file.remote){
+      const range=parseRange(req.headers.range,file.size);
+      if(range===false || (!range&&req.method==='GET'))return reply(416,'Remote mode requires a single byte range',{...cors,'Content-Range':'bytes */'+file.size,'Accept-Ranges':'bytes'});
+      const start=range?.start??0,end=range?Math.min(range.end,range.start+4*1024*1024-1):file.size-1;
+      const h={...headers,...cors,'Content-Type':file.mime,'Content-Length':end-start+1,'Accept-Ranges':'bytes','Cross-Origin-Resource-Policy':'cross-origin'};
+      if(range)h['Content-Range']='bytes '+start+'-'+end+'/'+file.size;
+      if(req.method==='HEAD'){res.writeHead(range?206:200,h);return res.end();}
+      try{
+        const upstream=await openRemoteRange(file,start,end,remoteRequest);
+        if(res.destroyed){upstream.destroy();return;}
+        res.writeHead(206,h);
+        upstream.on('error',()=>res.destroy());
+        res.on('close',()=>upstream.destroy());
+        upstream.pipe(res);
+      }catch{if(!res.headersSent)reply(502,'Remote range unavailable; register a fresh authorized link.',cors);else res.destroy();}
+      return;
+    }
     let handle;
     try{
       handle=await open(file.path,'r');
