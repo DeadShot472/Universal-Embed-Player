@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {sessionSource,canTestSession,mediaSummary} from '../src/browser-session.mjs';
+import {sessionSource,canTestSession,mediaSummary,reachedTarget,verifiedAdvance} from '../src/browser-session.mjs';
 const origin='https://example.test';
 const sample = {currentSrc:origin+'/media?secret=fixture',duration:585,currentTime:172,readyState:4,videoWidth:854,videoHeight:480,seekable:{length:1}};
 test('same origin only',()=>{
@@ -19,4 +19,13 @@ test('reports never contain URL, query, or credential',()=>{
  assert.ok(!output.includes('fixture'));
  assert.ok(!output.includes('example.test'));
  assert.equal(mediaSummary({...sample,currentSrc:'https://other.test/media'},origin).source,'cross-origin-https');
+});
+
+test('native verification requires position restore and advancement',()=>{
+ assert.equal(reachedTarget(0,222.88),false);
+ assert.equal(reachedTarget(222.9,222.88),true);
+ assert.equal(verifiedAdvance(1.5,0,222.88),false);
+ assert.equal(verifiedAdvance(223.2,222.9,222.88),false);
+ assert.equal(verifiedAdvance(224.1,222.9,222.88),true);
+ assert.equal(verifiedAdvance(Infinity,222.9,222.88),false);
 });
