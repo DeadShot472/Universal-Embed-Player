@@ -34,3 +34,17 @@ Next: validate the lab on a permitted share, ideally testing a file you own long
 ## Local playback diagnostic (v0.3.0)
 
 Download a video you own or are authorized to download using the provider's official download option. On Telegram Web, use Tampermonkey's **Test Local Video Playback v0.3.0**, select the local video, and use native controls to play and seek. The test records duration, playback position, dimensions, seek events and end state locally. The video is not uploaded; an object URL is released on replacement or close. The local player does not consume extracted download links or establish remote streaming permission. Telegram Web CSP or browser codec compatibility may affect live playback; synthetic tests do not establish UI/browser compatibility.
+
+
+### Reported live validation (Lab v0.3.0)
+
+An anonymized user-supplied Telegram Web test reported:
+
+- Metadata API: errno 0, one file, nonempty HTTPS-formatted direct-link field; 3140 ms total.
+- File size: 3.50 MiB (rounded); dimensions reported as 608 x 1080.
+- Metadata duration value: 77; native local player duration: 77.02 seconds.
+- Local player: metadata loaded, one seekable range, successful seeks to 17.08, 21.81, 23.65, 32.33 and 52.31 seconds. Screenshot showed a rendered frame at the last seek.
+- No remote media request was made by the player. Playback source was a manually selected local file. Continuous playback to the end and remote HTTP Range support were not tested.
+- Direct-link presence and raw restriction flags are not proof of permission for external streaming.
+
+Next milestone: confirm how the local file was obtained and what the official share offers for the same item; establish a supported, authorized external media-delivery path before adding remote playback. Do not publish private share URLs, credentials, file names or screenshots.
