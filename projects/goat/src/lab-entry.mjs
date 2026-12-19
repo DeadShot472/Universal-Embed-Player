@@ -1,3 +1,4 @@
+import { openLocalPlayer } from './local-player.mjs';
 import { readShareMetadata } from './metadata-provider.mjs';
 import { validateShareOrigin } from './share-url.mjs';
 
@@ -31,7 +32,7 @@ async function loadLabConfig() {
 async function runLab() {
   const input = window.prompt('Enter a TeraBox share URL that you have permission to access:');
   if (!input) return;
-  console.group('G.O.A.T - Extraction Lab 0.2.2');
+  console.group('G.O.A.T - Extraction Lab 0.3.0');
   try {
     const started = performance.now();
     const config = await loadLabConfig();
@@ -49,7 +50,7 @@ async function runLab() {
     console.info(label, 'Metadata diagnostics:', { errno: result.diagnostics.errno, fileCount: result.diagnostics.fileCount, directUrlPresent: result.diagnostics.directUrlPresent, firstPageOnly: result.diagnostics.firstPageOnly });
     console.table(result.diagnostics.mediaFields);
     console.info(label, 'Completed in ' + Math.round(performance.now() - started) + ' ms');
-    alert('Metadata received: ' + result.files.length + ' item(s). See console. Playback is not implemented.');
+    alert('Metadata received: ' + result.files.length + ' item(s). See console. Remote playback is not implemented.');
   } catch (error) {
     // Do not print request URLs, raw server messages, tokens, or stack traces.
     const message = error instanceof Error ? error.message : 'Unknown error.';
@@ -59,5 +60,6 @@ async function runLab() {
     alert(clean);
   } finally { console.groupEnd(); }
 }
-GM_registerMenuCommand('Test TeraBox Extraction v0.2.2', runLab);
-console.info(label, 'Extraction Lab v0.2.2 initialized (metadata only).');
+GM_registerMenuCommand('Test TeraBox Extraction v0.3.0', runLab);
+GM_registerMenuCommand('Test Local Video Playback v0.3.0', openLocalPlayer);
+console.info(label, 'Extraction Lab v0.3.0 initialized (metadata + local playback).');

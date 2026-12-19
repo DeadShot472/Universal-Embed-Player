@@ -1,11 +1,11 @@
 // Builds a dependency-free userscript from this project's own ES modules.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-const files = ['share-url.mjs', 'metadata.mjs', 'metadata-provider.mjs', 'lab-entry.mjs'];
+const files = ['share-url.mjs', 'metadata.mjs', 'metadata-provider.mjs', 'local-player.mjs', 'lab-entry.mjs'];
 const header = `// ==UserScript==
 // @name         G.O.A.T - Extraction Lab
 // @namespace    https://github.com/DeadShot472
-// @version      0.2.2
-// @description  TeraBox share metadata diagnostic; no media resolver
+// @version      0.3.0
+// @description  TeraBox metadata diagnostics and local video playback; no remote media resolver
 // @author       DeadShot472
 // @match        https://web.telegram.org/*
 // @grant        GM_xmlhttpRequest
