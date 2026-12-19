@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         G.O.A.T - Extraction Lab
 // @namespace    https://github.com/DeadShot472
-// @version      0.2.1
+// @version      0.2.2
 // @description  TeraBox share metadata diagnostic; no media resolver
 // @author       DeadShot472
 // @match        https://web.telegram.org/*
@@ -12,6 +12,7 @@
 // @connect      teraboxapp.com
 // @connect      terabox.app
 // @connect      1024tera.com
+// @connect      dm.1024tera.com
 // @connect      1024terabox.com
 // @connect      teraboxlink.com
 // @run-at       document-idle
@@ -22,6 +23,8 @@
 // Pure browser-compatible URL recognition; does not contact any service.
 const SHARE_CODE = /^[A-Za-z0-9_-]{1,256}$/;
 const normalizeHostname = hostname => hostname.toLowerCase().replace(/^www\./, '');
+// Exact observed share host; enabled only when its parent is allowed.
+const SHARE_HOST_ALIASES = new Map([['dm.1024tera.com', '1024tera.com']]);
 
 function validateShareOrigin(input, config) {
   if (typeof input !== 'string' || !Array.isArray(config?.domains)) return null;
@@ -29,8 +32,9 @@ function validateShareOrigin(input, config) {
   try { url = new URL(input); } catch { return null; }
   if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
   const hostname = normalizeHostname(url.hostname);
+  const approvedHost = SHARE_HOST_ALIASES.get(hostname) || hostname;
   if (!config.domains.some(domain => typeof domain === 'string' &&
-    normalizeHostname(domain.trim()) === hostname)) return null;
+    normalizeHostname(domain.trim()) === approvedHost)) return null;
 
   return url;
 }
@@ -203,7 +207,7 @@ async function loadLabConfig() {
 async function runLab() {
   const input = window.prompt('Enter a TeraBox share URL that you have permission to access:');
   if (!input) return;
-  console.group('G.O.A.T - Extraction Lab 0.2.1');
+  console.group('G.O.A.T - Extraction Lab 0.2.2');
   try {
     const started = performance.now();
     const config = await loadLabConfig();
@@ -231,8 +235,8 @@ async function runLab() {
     alert(clean);
   } finally { console.groupEnd(); }
 }
-GM_registerMenuCommand('Test TeraBox Extraction v0.2.1', runLab);
-console.info(label, 'Extraction Lab v0.2.1 initialized (metadata only).');
+GM_registerMenuCommand('Test TeraBox Extraction v0.2.2', runLab);
+console.info(label, 'Extraction Lab v0.2.2 initialized (metadata only).');
 
 
 })();

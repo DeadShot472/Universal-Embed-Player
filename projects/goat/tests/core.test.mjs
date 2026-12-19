@@ -39,3 +39,11 @@ test('rejects errors and malformed payloads; handles unsafe numbers', () => {
   assert.equal(file.sizeBytes, null);
   assert.equal(file.id, null);
 });
+
+test('allows the observed dm share alias only with its configured parent', () => {
+  const input = 'https://dm.1024tera.com/s/1fixture';
+  assert.equal(parseShareUrl(input, config)?.hostname, 'dm.1024tera.com');
+  assert.equal(parseShareUrl(input, { domains: ['terabox.com'] }), null);
+  assert.equal(parseShareUrl('https://arbitrary.1024tera.com/s/1fixture', config), null);
+  assert.equal(parseShareUrl('https://dm.1024tera.com.evil.example/s/1fixture', config), null);
+});

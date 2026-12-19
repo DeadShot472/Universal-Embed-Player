@@ -31,7 +31,7 @@ async function loadLabConfig() {
 async function runLab() {
   const input = window.prompt('Enter a TeraBox share URL that you have permission to access:');
   if (!input) return;
-  console.group('G.O.A.T - Extraction Lab 0.2.1');
+  console.group('G.O.A.T - Extraction Lab 0.2.2');
   try {
     const started = performance.now();
     const config = await loadLabConfig();
@@ -59,5 +59,5 @@ async function runLab() {
     alert(clean);
   } finally { console.groupEnd(); }
 }
-GM_registerMenuCommand('Test TeraBox Extraction v0.2.1', runLab);
-console.info(label, 'Extraction Lab v0.2.1 initialized (metadata only).');
+GM_registerMenuCommand('Test TeraBox Extraction v0.2.2', runLab);
+console.info(label, 'Extraction Lab v0.2.2 initialized (metadata only).');

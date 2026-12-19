@@ -19,9 +19,9 @@ test('reads metadata using validated redirect; reports only link presence', asyn
   let calls = 0;
   const result = await readShareMetadata('https://terabox.com/s/1abc', config, async url => {
     calls++;
-    if (calls === 1) return { finalUrl: 'https://www.1024tera.com/s/1abc', responseText: 'window.jsToken="fixture"' };
+    if (calls === 1) return { finalUrl: 'https://dm.1024tera.com/s/1abc', responseText: 'window.jsToken="fixture"' };
     const u = new URL(url);
-    assert.equal(u.origin, 'https://www.1024tera.com');
+    assert.equal(u.origin, 'https://dm.1024tera.com');
     assert.equal(u.pathname, '/share/list');
     assert.equal(u.searchParams.get('shorturl'), 'abc');
     return { finalUrl: url, responseText: JSON.stringify({ errno: 0, list: [
